@@ -6,6 +6,7 @@ import {ItemController} from '@src/Module/Controllers/ItemController';
 import {ItemIconDirective} from '@src/Module/Directives/ItemIconDirective';
 import {RecentlyVisitedItemsService} from '@src/Module/Services/RecentlyVisitedItemsService';
 import {ProductionController} from '@src/Module/Controllers/ProductionController';
+import {ProductionSettingsController} from '@src/Module/Controllers/ProductionSettingsController';
 import {VisualizationComponent} from '@src/Module/Components/VisualizationComponent';
 import {ItemFilterComponent} from '@src/Module/Components/ItemFilterComponent';
 import {ItemFiltersService} from '@src/Module/Services/ItemFiltersService';
@@ -57,6 +58,18 @@ export class AppModule
 			}).hashPrefix('!');
 
 			$sceProvider.enabled(false);
+			
+			// Handle SPA routing - redirect unknown routes to appropriate home page
+			$urlRouterProvider.otherwise(($injector: any, $location: any) => {
+				const path = $location.path();
+				// If path matches a version pattern, redirect to home
+				if (path.match(/^\/\d+(\.\d+)?x?\/?$/)) {
+					return path.replace(/\/$/, '') + '/';
+				}
+				// Default fallback
+				return '/1.0/';
+			});
+			
 			const appStates: IAppState[] = [
 				{
 					name: 'root',
@@ -85,7 +98,6 @@ export class AppModule
 						label: 'Ver',
 					},
 					parent: 'page_content',
-					abstract: true,
 					url: '/{version}?share={shareId}',
 					params: {
 						version: {
@@ -93,6 +105,7 @@ export class AppModule
 							squash: true,
 						},
 					},
+					redirectTo: 'home',
 					onEnter: ['$stateParams', '$state$', ($stateParams: StateParams, $state$: IAppState) => {
 						$state$.ncyBreadcrumb = $state$.ncyBreadcrumb || {};
 						$state$.ncyBreadcrumb.label = 'Game version: ' + $stateParams.version;
@@ -332,6 +345,22 @@ export class AppModule
 						},
 					},
 				},
+				{
+					name: 'productionSettings',
+					url: '/production/settings',
+					parent: 'listing',
+					ncyBreadcrumb: {
+						label: 'Calculator settings',
+						parent: 'home',
+					},
+					views: {
+						'content@listing': {
+							controller: 'ProductionSettingsController',
+							controllerAs: 'ctrl',
+							template: require('@templates/Controllers/productionSettings.html'),
+						},
+					},
+				},
 			];
 			appStates.forEach((state) => {
 				$stateProvider.state(state);
@@ -354,19 +383,24 @@ export class AppModule
 			let v = '0.8';
 			if (path.indexOf('/1.0-ficsmas') !== -1) {
 				v = '1.0-ficsmas';
-			} else if (path === '/' || path.indexOf('/1.0') !== -1) {
-				v = '1.0';
+			} else if (path === '/' || path.indexOf('/1.0') !== -1 || path.match(/\/\d+(\.\d+)?x(?:\/|$)/)) {
+				// Extract version from path like /1.25x, /1.25x/, /1.5x/, etc. or default to 1.0
+				const versionMatch = path.match(/\/(\d+(\.\d+)?x)(?:\/|$)/);
+				v = versionMatch ? versionMatch[1] : '1.0';
 			}
 			$rootScope.version = v;
 			DataProvider.change(v);
 
 			$rootScope.changeVersion = (ver: string) => {
-				document.location.href = document.location.href.replace($rootScope.version, ver);
+				// Replace the current version segment with the requested one.
+				const currentPath = document.location.pathname;
+				const updatedPath = currentPath.replace(new RegExp('^/' + $rootScope.version + '(?:/|$)'), '/' + ver + '/');
+				document.location.href = document.location.origin + updatedPath + document.location.search + document.location.hash;
 			};
 
 			$transitions.onStart({}, (transition: ITransitionObject<{version: string, share?: string}>) => {
 				const version = transition.params().version;
-				const valid = ['0.8', '1.0', '1.0-ficsmas'];
+				const valid = ['0.8', '1.0', '1.0-ficsmas', '1.25x', '1.5x', '1.75x', '2.0x'];
 
 				let defaultVersion = '0.8';
 				if (transition.to().name === 'home') {
@@ -471,6 +505,7 @@ export class AppModule
 		this.app.controller('BuildingController', BuildingController);
 		this.app.controller('SchematicController', SchematicController);
 		this.app.controller('ProductionController', ProductionController);
+		this.app.controller('ProductionSettingsController', ProductionSettingsController);
 	}
 
 	private static generateNumberFormattingFunction()

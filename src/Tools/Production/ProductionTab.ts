@@ -7,6 +7,7 @@ import {Strings} from '@src/Utils/Strings';
 import {IItemSchema} from '@src/Schema/IItemSchema';
 import {Callbacks} from '@src/Utils/Callbacks';
 import {IProductionData, IProductionDataApiRequest, IProductionDataRequestInput, IProductionDataRequestItem} from '@src/Tools/Production/IProductionData';
+import {IProductionSettings} from '@src/Tools/Production/IProductionSettings';
 import {ResultStatus} from '@src/Tools/Production/ResultStatus';
 import {Solver} from '@src/Solver/Solver';
 import {ProductionResult} from '@src/Tools/Production/Result/ProductionResult';
@@ -39,6 +40,7 @@ export class ProductionTab
 	public resultTab: string = 'visualization';
 	public shareLink: string = '';
 	public resultStatus: ResultStatus = ResultStatus.NO_INPUT;
+	public resultError: string|null = null;
 	public resultNew: ProductionResult|undefined;
 	public easter: boolean = false;
 	public data: IProductionData;
@@ -46,7 +48,12 @@ export class ProductionTab
 	private readonly unregisterCallback: () => void;
 	private firstRun: boolean = true;
 
-	public constructor(private readonly scope: IProductionControllerScope, private readonly version: string, productionData?: IProductionData)
+	private isMultiplierVersion(): boolean
+	{
+		return ['1.25x', '1.5x', '1.75x', '2.0x'].indexOf(this.version) !== -1;
+	}
+
+	public constructor(private readonly scope: IProductionControllerScope, private readonly version: string, productionData?: IProductionData, private readonly productionSettings: IProductionSettings = { productionCostMultiplier: 1 })
 	{
 		if (productionData) {
 			this.data = productionData;
@@ -58,6 +65,10 @@ export class ProductionTab
 		if (typeof this.data.request.blockedMachines === 'undefined') {
 			this.data.request.blockedMachines = [];
 		}
+		// Temporarily commented out for testing
+		// if (typeof this.data.request.productionCostMultiplier === 'undefined') {
+		// 	this.data.request.productionCostMultiplier = 1;
+		// }
 
 		this.unregisterCallback = scope.$watch(() => {
 			return this.data.request;
@@ -73,6 +84,7 @@ export class ProductionTab
 	{
 		let request = false;
 		this.easter = false;
+		this.resultError = null;
 		for (const item of this.data.request.production) {
 			if (item.item === 'Desc_ColorCartridge_C' && item.amount === 69420) {
 				this.easter = true;
@@ -93,8 +105,16 @@ export class ProductionTab
 
 		this.resultStatus = ResultStatus.CALCULATING;
 
+		if (this.isMultiplierVersion()) {
+			this.resultNew = undefined;
+			this.resultError = 'Production multiplier versions like ' + this.version + ' are currently not supported by the remote solver service. Use 1.0 or 1.0-ficsmas to calculate, or wait for solver support.';
+			this.resultStatus = ResultStatus.ERROR;
+			return;
+		}
+
 		const calc = () => {
 			const apiRequest: IProductionDataApiRequest = angular.copy(this.data.request) as IProductionDataApiRequest;
+			delete apiRequest.productionCostMultiplier; // not supported by the remote solver API
 			switch (this.version) {
 				case '0.8':
 					apiRequest.gameVersion = '0.8.0';
@@ -140,20 +160,26 @@ export class ProductionTab
 
 			delete apiRequest.blockedMachines;
 
-			Solver.solveProduction(apiRequest, (result) => {
+			Solver.solveProduction(apiRequest, (result, error) => {
 				const res = () => {
-					let length = 0;
+					if (result === null) {
+						this.resultNew = undefined;
+						this.resultError = error || 'Unknown solver error.';
+						this.resultStatus = ResultStatus.ERROR;
+						return;
+					}
 
+					let length = 0;
 					for (const k in result) {
 						if (!result.hasOwnProperty(k)) {
 							continue;
 						}
-
 						length++;
 					}
 
 					if (!length) {
 						this.resultNew = undefined;
+						this.resultError = 'Solver returned no production plan for these inputs.';
 						this.resultStatus = ResultStatus.NO_RESULT;
 						return;
 					}
@@ -198,6 +224,8 @@ export class ProductionTab
 				input: [],
 				resourceMax: angular.copy(Data.resourceAmounts),
 				resourceWeight: angular.copy(Data.resourceWeights),
+				// Temporarily commented out for testing
+				// productionCostMultiplier: 1,
 			},
 		};
 	}

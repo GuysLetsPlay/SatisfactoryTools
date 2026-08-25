@@ -10,6 +10,7 @@ import {IResourceSchema} from '@src/Schema/IResourceSchema';
 import {DataStorageService} from '@src/Module/Services/DataStorageService';
 import axios from 'axios';
 import {IProductionData} from '@src/Tools/Production/IProductionData';
+import {IProductionSettings} from '@src/Tools/Production/IProductionSettings';
 import {IBuildingSchema} from '@src/Schema/IBuildingSchema';
 import {FileExporter} from '@src/Export/FileExporter';
 import {Strings} from '@src/Utils/Strings';
@@ -60,6 +61,9 @@ export class ProductionController
 			this.storageKey = 'tmpProduction';
 		}
 
+		const savedSettings: IProductionSettings = this.dataStorageService.loadData('productionSettings', {productionCostMultiplier: 1});
+		this.$rootScope.productionSettings = savedSettings;
+
 		scope.$timeout = $timeout;
 		scope.saveState = () => {
 			this.saveState();
@@ -75,7 +79,7 @@ export class ProductionController
 					$timeout(0).then(() => {
 						const tabData: IProductionData = response.data.data;
 						tabData.metadata.name = 'Shared: ' + tabData.metadata.name;
-						const tab = new ProductionTab(this.scope, $rootScope.version, tabData);
+						const tab = new ProductionTab(this.scope, $rootScope.version, tabData, this.$rootScope.productionSettings);
 						this.tabs.push(tab);
 						this.tab = tab;
 						this.saveState();
@@ -119,7 +123,7 @@ export class ProductionController
 					}
 
 					tab.request.resourceWeight = Data.resourceWeights;
-					this.tabs.push(new ProductionTab(this.scope, this.$rootScope.version, tab));
+					this.tabs.push(new ProductionTab(this.scope, this.$rootScope.version, tab, this.$rootScope.productionSettings));
 				}
 
 				Strings.addNotification('Import complete', 'Successfuly imported ' + tabs.length + ' tab' + (tabs.length === 1 ? '' : 's') + '.');
@@ -180,7 +184,7 @@ export class ProductionController
 	{
 		this.addingInProgress = true;
 		this.$timeout(0).then(() => {
-			const tab = new ProductionTab(this.scope, this.$rootScope.version);
+			const tab = new ProductionTab(this.scope, this.$rootScope.version, undefined, this.$rootScope.productionSettings);
 			this.tabs.push(tab);
 			this.tab = tab;
 			this.addingInProgress = false;
@@ -192,7 +196,7 @@ export class ProductionController
 	{
 		this.cloningInProgress = true;
 		this.$timeout(0).then(() => {
-			const clone = new ProductionTab(this.scope, this.$rootScope.version);
+			const clone = new ProductionTab(this.scope, this.$rootScope.version, undefined, this.$rootScope.productionSettings);
 			clone.data.request = angular.copy(tab.data.request);
 			clone.data.metadata.name = 'Clone: ' + clone.data.metadata.name;
 			this.tabs.push(clone);
@@ -263,7 +267,7 @@ export class ProductionController
 			this.addEmptyTab();
 		} else {
 			for (const item of loaded) {
-				this.tabs.push(new ProductionTab(this.scope, this.$rootScope.version, item));
+				this.tabs.push(new ProductionTab(this.scope, this.$rootScope.version, item, this.$rootScope.productionSettings));
 			}
 			if (this.tabs.length) {
 				this.tab = this.tabs[0];

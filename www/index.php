@@ -120,7 +120,7 @@
 	</div>
 </div>
 
-<script src="/assets/app.js?v=<?= filemtime(__DIR__ . '/assets/app.js') ?>" async></script>
+<script src="/assets/app.js" async></script>
 <script type="text/javascript">
 	var _paq = window._paq || [];
 	_paq.push(["setDoNotTrack", true]);

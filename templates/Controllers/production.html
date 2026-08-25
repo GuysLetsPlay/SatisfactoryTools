@@ -1,5 +1,22 @@
 <h2>Production</h2>
 
+<div ng-if="$root.version === '1.25x' || $root.version === '1.5x' || $root.version === '1.75x' || $root.version === '2.0x'" class="alert alert-warning alert-dismissible fade show" role="alert">
+	<strong>Production Cost Multiplier version selected:</strong> {{$root.version}}<br>
+	This version uses a multiplier dataset, but the remote solver API currently does not support these multiplier versions. Switch to 1.0 or 1.0-ficsmas to calculate now.
+	<button type="button" class="close" data-dismiss="alert" aria-label="Close">
+		<span aria-hidden="true">&times;</span>
+	</button>
+</div>
+
+<div ng-if="$root.productionSettings && $root.productionSettings.productionCostMultiplier && $root.productionSettings.productionCostMultiplier !== 1" class="alert alert-info alert-dismissible fade show" role="alert">
+	<strong>Production Cost Multiplier Active:</strong> {{ $root.productionSettings.productionCostMultiplier }}x
+	<br>
+	<small>This calculator currently sends only core production data to the solver; the multiplier is not applied by the remote solver service.</small>
+	<button type="button" class="close" data-dismiss="alert" aria-label="Close">
+		<span aria-hidden="true">&times;</span>
+	</button>
+</div>
+
 <p>
 	Each tab is a separate production line. You can have multiple tabs, and they will be automatically saved in your browser. You can also share them using the share button or reorganize by dragging them.
 </p>
@@ -202,6 +219,33 @@
 					<p>
 						Select items that you want to produce. You can choose between item per minute (will produce given amount from as low amount of raw resources as possible) or maximize (will produce as much as possible, given the raw resource limits).
 					</p>
+
+					<!-- Temporarily commented out for testing
+					<div class="mb-3">
+						<div class="form-row align-items-center">
+							<div class="col-auto">
+								<label class="font-weight-bold mb-0">Game mode production cost multiplier</label>
+							</div>
+							<div class="col-auto pr-0">
+								<div class="input-group">
+									<div class="input-group-prepend">
+										<span class="input-group-text">×</span>
+									</div>
+									<input class="form-control" type="number" ng-model="ctrl.tab.data.request.productionCostMultiplier" min="1" max="2" step="0.05">
+								</div>
+							</div>
+							<div class="col-auto">
+								<span class="btn btn-outline-secondary btn-sm mr-1" ng-click="ctrl.tab.data.request.productionCostMultiplier = 1">x1</span>
+								<span class="btn btn-outline-secondary btn-sm mr-1" ng-click="ctrl.tab.data.request.productionCostMultiplier = 1.25">x1.25</span>
+								<span class="btn btn-outline-secondary btn-sm mr-1" ng-click="ctrl.tab.data.request.productionCostMultiplier = 1.5">x1.5</span>
+								<span class="btn btn-outline-secondary btn-sm" ng-click="ctrl.tab.data.request.productionCostMultiplier = 2">x2</span>
+							</div>
+						</div>
+						<div class="text-muted small mt-2">
+							Use this when a game mod increases recipe costs. The production request will include the multiplier.
+						</div>
+					</div>
+					-->
 
 					<table class="production-input-table">
 						<tbody ui-sortable="{axis: 'y',  'ui-floating': true, handle: '> .sortable-handler'}" ng-model="ctrl.tab.data.request.production">
@@ -590,9 +634,14 @@
 		</div>
 	</div>
 
+	<div ng-show="ctrl.tab.resultStatus === 'error'" class="visualization-result text-danger">
+		<strong>Calculation failed:</strong><br>
+		{{ctrl.tab.resultError || 'An unexpected error occurred while contacting the solver.'}}<br>
+	</div>
 	<div ng-show="ctrl.tab.resultStatus === 'noResult' && !ctrl.tab.easter" class="visualization-result">
 		Unfortunately we couldn't calculate any result.<br>
 		<span>This can be due to many things: missing resource required for the production line, not enough resources for the requested amount, disabled recipes required for the product, etc.</span><br>
+		<span ng-if="ctrl.tab.resultError">Details: {{ctrl.tab.resultError}}</span>
 	</div>
 	<div ng-show="ctrl.tab.resultStatus === 'noResult' && ctrl.tab.easter" class="visualization-result">
 		<b title="Click the blue share button to get the share link.">Sharing is caring!</b>
