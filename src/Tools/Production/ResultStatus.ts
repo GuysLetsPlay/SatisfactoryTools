@@ -5,5 +5,6 @@ export enum ResultStatus
 	NO_INPUT = 'noInput',
 	CALCULATING = 'calculating',
 	RESULT = 'result',
+	ERROR = 'error',
 
 }

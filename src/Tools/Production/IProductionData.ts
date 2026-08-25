@@ -31,6 +31,7 @@ export interface IProductionDataRequest
 
 	production: IProductionDataRequestItem[];
 	input: IProductionDataRequestInput[];
+	productionCostMultiplier?: number; // multiplies recipe input costs for modded game modes
 
 }
 
